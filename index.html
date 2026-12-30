@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRS DROID — SOP, Pengecekan, Alur Eksekusi &amp; Target Kompetensi Servis HP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0b1120',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for tech aesthetic */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.2); }
+    ::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(6, 182, 212, 0.7); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Print styling for clean PDF reports */
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-card {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+        break-inside: avoid;
+      }
+      .print-text-dark { color: #0f172a !important; }
+      input, textarea, select {
+        border: 1px solid #94a3b8 !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen transition-colors duration-200 selection:bg-cyan-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden no-print transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-slate-900 dark:bg-cyan-600 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 dark:border-cyan-400 flex items-center gap-3 text-sm font-medium">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 dark:text-white text-lg"></i>
+      <span id="toast-msg">Notifikasi</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="text-lg font-bold">Konfirmasi Reset Checklist</h3>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        Seluruh data identitas servis, status checklist unit, dan catatan akan dikosongkan. Data <strong>Capex</strong> dan <strong>Target Kompetensi</strong> tetap aman. Lanjutkan?
+      </p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">Batal</button>
+        <button onclick="executeResetChecklist()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Cloud Sync Modal (Google Sheets / Apps Script + JSON Backup) -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold leading-tight">Cloud Sync Otomatis (GitHub Pages)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sinkronisasi real-time antar HP &amp; PC via Google Sheets (Gratis)</p>
+          </div>
+        </div>
+        <button onclick="closeSyncModal()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Status Info -->
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="modal-sync-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="modal-sync-text" class="font-semibold">Belum terhubung ke Cloud (Mode Lokal)</span>
+        </div>
+        <span id="last-sync-time" class="font-mono text-slate-500 dark:text-slate-400">Terakhir sync: -</span>
+      </div>
+
+      <!-- Input URL & Key -->
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">URL Web App Google Apps Script</label>
+          <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Token Keamanan (Opsional)</label>
+            <input type="text" id="sync-token-input" placeholder="Misal: drsdroid2026"
+              class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+          <label class="flex items-center gap-2.5 p-2.5 mt-4 sm:mt-5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-semibold">
+            <input type="checkbox" id="sync-auto-toggle" class="w-4 h-4 accent-cyan-500 rounded">
+            Aktifkan Auto-Sync saat data berubah
+          </label>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="saveSyncConfig()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 transition">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
+        </button>
+        <button onclick="pullFromCloud(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 transition">
+          <i class="fa-solid fa-cloud-arrow-down"></i> Tarik (Pull)
+        </button>
+        <button onclick="pushToCloud(true)" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-2 transition">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Kirim (Push)
+        </button>
+      </div>
+
+      <!-- JSON Backup -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Cadangan Manual (File JSON):</span>
+        <div class="flex gap-2">
+          <button onclick="exportBackupJson()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-download"></i> Export JSON
+          </button>
+          <label class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition">
+            <i class="fa-solid fa-upload"></i> Import JSON
+            <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <!-- Code.gs Guide -->
+      <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-3 text-xs">
+        <summary class="font-bold cursor-pointer text-cyan-600 dark:text-cyan-400">Lihat Kode Google Apps Script (Code.gs) — Siap Copy</summary>
+        <p class="text-slate-500 dark:text-slate-400 mt-2 mb-2">
+          1. Buat Google Sheet baru &rarr; menu <strong>Extensions &rarr; Apps Script</strong>.<br>
+          2. Hapus kode lama, tempel kode di bawah ini, lalu klik <strong>Deploy &rarr; New deployment &rarr; Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).<br>
+          3. Salin URL <code>/exec</code> ke kolom di atas.
+        </p>
+        <textarea id="gas-code-preview" readonly rows="10" class="w-full p-2.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-[11px] leading-relaxed resize-none focus:outline-none"></textarea>
+        <button onclick="copyGasCode()" class="mt-2 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">
+          <i class="fa-regular fa-copy mr-1"></i> Salin Code.gs
+        </button>
+      </details>
+    </div>
+  </div>
+
+  <!-- Header & Navigation -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center text-slate-950 font-extrabold shadow-lg shadow-cyan-500/20">
+            <i class="fa-solid fa-microchip text-xl"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none flex items-center gap-2">
+              DRS <span class="text-cyan-600 dark:text-cyan-400">DROID</span>
+            </h1>
+            <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 tracking-wider uppercase">SOP &amp; Kompetensi Servis HP</p>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button onclick="openSyncModal()" id="sync-status-btn" title="Pengaturan Cloud Sync (Google Sheets)"
+            class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-mono transition">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="sync-label" class="text-slate-600 dark:text-slate-300 hidden sm:inline">Lokal</span>
+            <i class="fa-solid fa-cloud text-cyan-600 dark:text-cyan-400 sm:hidden"></i>
+          </button>
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-slate-600 dark:text-slate-300">Progres Cek: <strong id="header-progress-text" class="text-cyan-600 dark:text-cyan-400">0%</strong></span>
+          </div>
+          <button id="theme-toggle" onclick="toggleTheme()" title="Ganti Tema Terang/Gelap"
+            class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-amber-500 dark:text-cyan-400 transition">
+            <i id="theme-icon" class="fa-solid fa-sun"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex overflow-x-auto gap-1.5 py-2.5 -mx-1 px-1 no-scrollbar" aria-label="Tabs">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-diagram-project"></i> Dashboard / SOP
+        </button>
+        <button data-tab="checklist" onclick="switchTab('checklist')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-clipboard-check"></i> Checklist Lengkap
+          <span id="nav-badge-progress" class="ml-1 px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-cyan-500/20 text-cyan-600 dark:text-cyan-300">0%</span>
+        </button>
+        <button data-tab="kompetensi" onclick="switchTab('kompetensi')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-award"></i> Target Kompetensi
+          <span id="nav-badge-kompetensi" class="ml-1 px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">0%</span>
+        </button>
+        <button data-tab="eksekusi" onclick="switchTab('eksekusi')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-screwdriver-wrench"></i> Alur Eksekusi &amp; Ucapan
+        </button>
+        <button data-tab="komponen" onclick="switchTab('komponen')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-layer-group"></i> Komponen (30)
+        </button>
+        <button data-tab="alat" onclick="switchTab('alat')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-gauge-high"></i> Materi Alat Ukur
+        </button>
+        <button data-tab="kamus" onclick="switchTab('kamus')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-book"></i> Kamus Skematik (12)
+        </button>
+        <button data-tab="capex" onclick="switchTab('capex')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-cart-shopping"></i> Target Alat / Capex
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: DASHBOARD / ALUR KERJA (SOP 5 TAHAP)               -->
+    <!-- ========================================================= -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-slate-700 p-6 sm:p-8 text-white shadow-xl">
+        <div class="absolute -right-10 -top-10 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-10 -bottom-10 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div class="max-w-2xl">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-semibold mb-3">
+              <i class="fa-solid fa-shield-halved"></i> STANDAR OPERASIONAL PROSEDUR TEKNISI
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">Alur Diagnosa, Eksekusi &amp; Kompetensi</h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Panduan sistematis meja servis DRS DROID untuk memastikan pengecekan fisik, ukur dingin, ukur hidup, isolasi kerusakan, target kompetensi teknisi, hingga QC akhir berjalan terukur.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="switchTab('checklist')" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition">
+              <i class="fa-solid fa-list-check"></i> Mulai Checklist Unit
+            </button>
+            <button onclick="switchTab('kompetensi')" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/25 transition">
+              <i class="fa-solid fa-award"></i> Target Kompetensi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Stats Grid -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progres Cek</span>
+            <i class="fa-solid fa-chart-pie text-cyan-500"></i>
+          </div>
+          <div class="text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400" id="stat-percent">0%</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1"><span id="stat-checked">0</span> dari <span id="stat-total">0</span> item dicek</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Normal</span>
+            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          </div>
+          <div class="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400" id="stat-normal">0</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Lolos pengecekan</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Bermasalah</span>
+            <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+          </div>
+          <div class="text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400" id="stat-issue">0</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Perlu tindakan/ganti</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer hover:border-emerald-500/50 transition" onclick="switchTab('kompetensi')">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Kompetensi</span>
+            <i class="fa-solid fa-award text-amber-500"></i>
+          </div>
+          <div class="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400" id="stat-comp-pct">0%</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1" id="stat-comp-label">Belum Lulus L1</div>
+        </div>
+      </div>
+
+      <!-- Interactive Flowchart 5 Tahap -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
+          <div>
+            <h3 class="text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-route text-cyan-500"></i> Flowchart Interaktif SOP 5 Tahap
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Klik setiap kartu tahap untuk membuka checklist unit.</p>
+          </div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Wajib urut dari Step 1</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="sop-cards-container"></div>
+      </div>
+
+      <!-- Matriks Keputusan Cepat -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-bold text-base flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-emerald-500"></i> Matriks Keputusan Cepat
+          </h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 text-xs uppercase font-mono">
+              <tr>
+                <th class="px-4 py-3">Step</th>
+                <th class="px-4 py-3">Nama Tahap</th>
+                <th class="px-4 py-3">Kondisi / Alat</th>
+                <th class="px-4 py-3">Aturan Keputusan</th>
+                <th class="px-4 py-3">Tindakan Mandiri</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">1</td>
+                <td class="px-4 py-3 font-semibold">Cek Fisik &amp; Luar</td>
+                <td class="px-4 py-3">Mata / Mikroskop</td>
+                <td class="px-4 py-3">Soket kotor, fleksibel sobek, part KW</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-medium">Ganti/bersihkan &rarr; QC &rarr; Selesai</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">2</td>
+                <td class="px-4 py-3 font-semibold">Ukur Dingin</td>
+                <td class="px-4 py-3">Diode Mode &amp; Ohm</td>
+                <td class="px-4 py-3"><code class="font-mono text-rose-500 font-semibold">0.000</code> di jalur daya</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-medium">Lanjut Step 4A (Cari Short)</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">2</td>
+                <td class="px-4 py-3 font-semibold">Ukur Dingin</td>
+                <td class="px-4 py-3">Diode Mode &amp; Ohm</td>
+                <td class="px-4 py-3"><code class="font-mono text-amber-500 font-semibold">OL</code> di jalur soket/sinyal</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-medium">Cek filter/resistor &rarr; Jumper / Lanjut 4B</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">3</td>
+                <td class="px-4 py-3 font-semibold">Ukur Hidup</td>
+                <td class="px-4 py-3">USB Meter &amp; PSU</td>
+                <td class="px-4 py-3">Arus lonjak sebelum power ditekan</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-medium">Lanjut Step 4A (Short Induk)</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">3</td>
+                <td class="px-4 py-3 font-semibold">Ukur Hidup</td>
+                <td class="px-4 py-3">USB Meter &amp; PSU</td>
+                <td class="px-4 py-3"><code class="font-mono text-amber-500 font-semibold">0 mA</code> saat power ditekan</td>
+                <td class="px-4 py-3">Cek tombol power / jalur PMIC</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-cyan-600 dark:text-cyan-400">3</td>
+                <td class="px-4 py-3 font-semibold">Ukur Hidup</td>
+                <td class="px-4 py-3">USB Meter &amp; PSU</td>
+                <td class="px-4 py-3">Bootloop / gagal masuk OS</td>
+                <td class="px-4 py-3">Tes Flash / EDL / BROM dulu</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-rose-600 dark:text-rose-400">4A</td>
+                <td class="px-4 py-3 font-semibold">Isolasi Panas</td>
+                <td class="px-4 py-3">Rosin / Thermal / Inject</td>
+                <td class="px-4 py-3">Ada komponen kapasitor/IC panas berlebih</td>
+                <td class="px-4 py-3">Ganti kapasitor/IC &rarr; Ulang Step 2</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-amber-600 dark:text-amber-400">4B</td>
+                <td class="px-4 py-3 font-semibold">Isolasi Sinyal</td>
+                <td class="px-4 py-3">Skematik / Simetris</td>
+                <td class="px-4 py-3">Jalur putus di dalam IC / BGA</td>
+                <td class="px-4 py-3">Lanjut Step 5 (Angkat kaleng / IC / Reball)</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">5</td>
+                <td class="px-4 py-3 font-semibold">Eksekusi &amp; Verifikasi</td>
+                <td class="px-4 py-3">Blower / Solder / QC</td>
+                <td class="px-4 py-3">Siap eksekusi jalur/IC</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-medium">Kerjakan bertahap &rarr; Ulang Step 2 &amp; 3 &rarr; QC</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: CHECKLIST PENGECEKAN LENGKAP                       -->
+    <!-- ========================================================= -->
+    <section id="tab-checklist" class="tab-panel hidden space-y-6">
+      <div class="hidden print-only mb-4 border-b-2 border-slate-800 pb-3">
+        <div class="flex justify-between items-center">
+          <div>
+            <h1 class="text-2xl font-extrabold">DRS DROID — LAPORAN CHECKLIST SERVIS HP</h1>
+            <p class="text-xs text-slate-600">Standar Operasional Prosedur Pengecekan Teknis &amp; Quality Control</p>
+          </div>
+          <div class="text-right text-xs font-mono" id="print-timestamp"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm no-print">
+        <div class="flex-1">
+          <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+            <span class="text-slate-600 dark:text-slate-300">Kelengkapan Pengecekan Unit</span>
+            <span class="font-mono text-cyan-600 dark:text-cyan-400" id="progress-label">0% (0/0)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="copyChecklistReport()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm">
+            <i class="fa-brands fa-whatsapp text-sm"></i> Salin Laporan Teks
+          </button>
+          <button onclick="printReport()" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm">
+            <i class="fa-solid fa-print"></i> Cetak / PDF
+          </button>
+          <button onclick="openConfirmModal()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-rose-600 hover:text-white text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm print-card">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-id-card"></i> Identitas Unit &amp; Servis
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nama Teknisi</label>
+            <input type="text" id="meta-teknisi" oninput="saveMeta()" placeholder="Contoh: Zaqy"
+              class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">No. Nota / Unit</label>
+            <input type="text" id="meta-nota" oninput="saveMeta()" placeholder="Contoh: DRS-1024"
+              class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tipe HP / Model</label>
+            <input type="text" id="meta-tipe" oninput="saveMeta()" placeholder="Contoh: Xiaomi 12T / Poco X3"
+              class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tanggal</label>
+            <input type="date" id="meta-tanggal" oninput="saveMeta()"
+              class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Keluhan Awal</label>
+            <input type="text" id="meta-keluhan" oninput="saveMeta()" placeholder="Matot / No Charging / LCD"
+              class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+        </div>
+      </div>
+
+      <div id="checklist-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: TARGET KOMPETENSI PENGECEKAN & EKSEKUSI            -->
+    <!-- ========================================================= -->
+    <section id="tab-kompetensi" class="tab-panel hidden space-y-6">
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-slate-700 p-6 sm:p-7 text-white shadow-xl">
+        <div class="absolute -right-10 -top-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="max-w-2xl">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold mb-3">
+              <i class="fa-solid fa-award"></i> MATRIKS PENILAIAN TEKNISI
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">Target Kompetensi Pengecekan &amp; Eksekusi</h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Checklist bertingkat untuk memantau kesiapan teknis meja servis DRS DROID dari level dasar (<strong>L1</strong>), menengah (<strong>L2</strong>), hingga lanjutan (<strong>L3</strong>).
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-950/60 border border-emerald-500/30 px-5 py-4 text-right shrink-0">
+            <span class="block text-[11px] font-mono uppercase text-emerald-400 tracking-wider">LEVEL TERCAPAI</span>
+            <div id="comp-level-badge" class="text-xl font-extrabold font-mono text-white mt-0.5">Belum Lulus L1</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan Progres L1 / L2 / L3 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">L1 — Dasar (SOP &amp; Modul)</span>
+          <div id="comp-l1-text" class="text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400 mt-1">0% (0/4)</div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+            <div id="comp-l1-bar" class="h-full bg-cyan-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">L2 — Menengah (Ukur &amp; Jalur)</span>
+          <div id="comp-l2-text" class="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1">0% (0/4)</div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+            <div id="comp-l2-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">L3 — Lanjutan (IC &amp; BGA)</span>
+          <div id="comp-l3-text" class="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1">0% (0/3)</div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+            <div id="comp-l3-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar Filter & Aksi -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div id="comp-filters" class="flex flex-wrap gap-2"></div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copyCompetencyReport()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-regular fa-copy"></i> Salin Rekap Kompetensi
+          </button>
+          <button onclick="resetCompetencyChecks()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-600 hover:text-white text-xs font-semibold text-slate-600 dark:text-slate-300 transition">
+            <i class="fa-solid fa-rotate-left"></i> Reset Kompetensi
+          </button>
+        </div>
+      </div>
+
+      <!-- Daftar Checklist Kompetensi -->
+      <div id="competency-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: ALUR EKSEKUSI & UCAPAN TERIMA KASIH                -->
+    <!-- ========================================================= -->
+    <section id="tab-eksekusi" class="tab-panel hidden space-y-6">
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-slate-700 p-6 sm:p-7 text-white shadow-xl">
+        <div class="absolute -right-10 -top-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="max-w-2xl">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold mb-3">
+              <i class="fa-solid fa-screwdriver-wrench"></i> PASCA-PENGECEKAN &amp; SERAH TERIMA
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">Alur Eksekusi Servis &amp; Ucapan Terima Kasih</h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              6 langkah standar pengerjaan unit setelah diagnosa selesai, dilengkapi generator pesan penutup otomatis untuk pelanggan DRS DROID.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="#generator-ucapan" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-emerald-500/20">
+              <i class="fa-brands fa-whatsapp text-base"></i> Buat Ucapan Pelanggan
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
+          <div>
+            <h3 class="text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-list-ol text-cyan-500"></i> 6 Tahap Alur Eksekusi Servis
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Pastikan setiap tahap diselesaikan berurutan demi menjaga keamanan unit dan kepuasan pelanggan.</p>
+          </div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">Standar Mutu DRS DROID</span>
+        </div>
+        <div id="eksekusi-steps-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div id="generator-ucapan" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
+          <div>
+            <h3 class="text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-heart text-rose-500"></i> Generator Ucapan Terima Kasih DRS DROID
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Isi data pelanggan di bawah ini, maka seluruh template pesan akan diperbarui secara otomatis.</p>
+          </div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Real-time Preview</span>
+        </div>
+
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nama Pelanggan</label>
+              <input type="text" id="thanks-nama" oninput="renderThanksTemplates()" placeholder="Contoh: Andi"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tipe HP</label>
+              <input type="text" id="thanks-tipe" oninput="renderThanksTemplates()" placeholder="Contoh: Samsung A54"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Durasi Garansi</label>
+              <input type="text" id="thanks-garansi" oninput="renderThanksTemplates()" placeholder="Contoh: 14 Hari / 1 Bulan"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Status Pembayaran</label>
+              <select id="thanks-status-bayar" onchange="renderThanksTemplates()"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                <option value="Lunas">Lunas</option>
+                <option value="Belum Lunas">Belum Lunas</option>
+                <option value="DP">DP (Sebagian)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/20">
+            <div>
+              <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-tag"></i> Harga Sparepart (Rp)
+              </label>
+              <input type="number" id="thanks-harga-part" oninput="renderThanksTemplates()" placeholder="Contoh: 200000" min="0"
+                class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-screwdriver-wrench"></i> Biaya Jasa (Rp)
+              </label>
+              <input type="number" id="thanks-harga-jasa" oninput="renderThanksTemplates()" placeholder="Contoh: 150000" min="0"
+                class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-wallet"></i> Total Harga (Otomatis)
+              </label>
+              <input type="text" id="thanks-biaya" oninput="renderThanksTemplates(true)" placeholder="Otomatis / ketik manual"
+                class="w-full px-3 py-2 rounded-xl text-sm font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-500/40 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div>
+              <label class="block text-xs font-bold text-rose-600 dark:text-rose-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i> Masalah / Hasil Diagnosa
+              </label>
+              <textarea id="thanks-masalah" oninput="renderThanksTemplates()" rows="3" placeholder="Contoh:&#10;- Jalur VPH_PWR short&#10;- Port cas kendor &amp; korosi"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 resize-none"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-microchip"></i> Komponen yang Diganti
+              </label>
+              <textarea id="thanks-komponen" oninput="renderThanksTemplates()" rows="3" placeholder="Contoh:&#10;- Kapasitor filter jalur utama&#10;- Sub-board / Port USB Type-C"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-cyan-600 dark:text-cyan-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-route"></i> Alur Eksekusi yang Dilakukan
+              </label>
+              <textarea id="thanks-eksekusi" oninput="renderThanksTemplates()" rows="3" placeholder="Contoh:&#10;1. Ukur dingin &amp; isolasi panas&#10;2. Ganti kapasitor &amp; sub-board&#10;3. Uji arus normal &amp; QC akhir"
+                class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+          <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                  <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp Lengkap
+                </span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Detail</span>
+              </div>
+              <textarea id="tpl-wa" readonly rows="10"
+                class="w-full p-3 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-sans leading-relaxed resize-none focus:outline-none"></textarea>
+            </div>
+            <button onclick="copyTemplateText('wa')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-regular fa-copy"></i> Salin WhatsApp Lengkap
+            </button>
+          </div>
+
+          <div class="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 dark:bg-cyan-500/10 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
+                  <i class="fa-solid fa-receipt text-sm"></i> Versi Nota / Struk
+                </span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-700 dark:text-cyan-300">Ringkas</span>
+              </div>
+              <textarea id="tpl-nota" readonly rows="10"
+                class="w-full p-3 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono leading-relaxed resize-none focus:outline-none"></textarea>
+            </div>
+            <button onclick="copyTemplateText('nota')" class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-regular fa-copy"></i> Salin Versi Nota
+            </button>
+          </div>
+
+          <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/10 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                  <i class="fa-regular fa-face-smile text-sm"></i> Ramah &amp; Santai
+                </span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300">Follow-up</span>
+              </div>
+              <textarea id="tpl-santai" readonly rows="10"
+                class="w-full p-3 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-sans leading-relaxed resize-none focus:outline-none"></textarea>
+            </div>
+            <button onclick="copyTemplateText('santai')" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-regular fa-copy"></i> Salin Pesan Santai
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: ENSIKLOPEDIA KOMPONEN (30)                         -->
+    <!-- ========================================================= -->
+    <section id="tab-komponen" class="tab-panel hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-cyan-500"></i> Ensiklopedia 30 Komponen / Blok Mesin
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Cari nama IC, kode jalur skematik, atau filter berdasarkan kategori blok.</p>
+          </div>
+          <div class="relative w-full md:w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="search-komponen" oninput="renderKomponen()" placeholder="Cari IC, VBUS, MIPI, PMIC..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+          </div>
+        </div>
+        <div id="category-filters" class="flex flex-wrap gap-2"></div>
+      </div>
+      <div id="komponen-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: MATERI ALAT UKUR                                   -->
+    <!-- ========================================================= -->
+    <section id="tab-alat" class="tab-panel hidden space-y-6">
+      <div>
+        <h2 class="text-xl font-extrabold flex items-center gap-2 mb-1">
+          <i class="fa-solid fa-gauge-high text-cyan-500"></i> Materi &amp; Standar Alat Ukur
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Panduan penggunaan Multitester (Dioda, Ohm, Buzzer, DC Volt) serta PSU &amp; USB Meter.</p>
+      </div>
+      <div id="alat-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+          <h3 class="font-bold text-base flex items-center gap-2">
+            <i class="fa-solid fa-table text-emerald-500"></i> Tabel Referensi Cepat Alat Ukur
+          </h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 text-xs uppercase font-mono">
+              <tr>
+                <th class="px-4 py-3">Mode / Alat</th>
+                <th class="px-4 py-3">Simbol</th>
+                <th class="px-4 py-3">Kondisi HP</th>
+                <th class="px-4 py-3">Posisi Probe</th>
+                <th class="px-4 py-3">Nilai Normal</th>
+                <th class="px-4 py-3">Tanda Rusak</th>
+              </tr>
+            </thead>
+            <tbody id="alat-table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: KAMUS KODE SKEMATIK (12)                           -->
+    <!-- ========================================================= -->
+    <section id="tab-kamus" class="tab-panel hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-book text-amber-500"></i> Kamus Kode Skematik (12 Istilah Dasar)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Referensi arti singkatan jalur dan sinyal pada skematik HP.</p>
+        </div>
+        <div class="relative w-full md:w-72">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input type="text" id="search-kamus" oninput="renderKamus()" placeholder="Cari kode (VDD, EN, RST...)"
+            class="w-full pl-9 pr-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+      </div>
+      <div id="kamus-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 8: TARGET BELI ALAT / CAPEX                           -->
+    <!-- ========================================================= -->
+    <section id="tab-capex" class="tab-panel hidden space-y-6">
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-slate-700 p-6 sm:p-7 text-white shadow-xl">
+        <div class="absolute -right-10 -top-10 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="max-w-2xl">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-mono font-semibold mb-3">
+              <i class="fa-solid fa-cart-shopping"></i> RENCANA PENGADAAN &amp; INVESTASI
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">TARGET BELI ALAT / Capex</h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Daftar lengkap target pembelian alat servis dan perlengkapan bengkel <strong>DRS DROID</strong>. Centang item yang sudah dibeli untuk memantau progres anggaran secara otomatis.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-950/60 border border-amber-500/30 px-5 py-4 text-right shrink-0">
+            <span class="block text-[11px] font-mono uppercase text-amber-400 tracking-wider">TOTAL ESTIMASI CAPEX</span>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono text-white mt-0.5">Rp 7.600.000 - Rp 9.100.000</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progres Pembelian</span>
+          <div class="text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400 mt-1" id="capex-progress-text">0/13</div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+            <div id="capex-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Sudah Dibeli (Min - Max)</span>
+          <div class="text-lg sm:text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1" id="capex-bought-text">Rp 0</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Berdasarkan item tercentang</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Sisa Target (Min - Max)</span>
+          <div class="text-lg sm:text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1" id="capex-remaining-text">Rp 7.600.000 - Rp 9.100.000</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Belum dibeli</div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-base flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-amber-500"></i> Daftar 13 Item Target Beli Alat
+          </h3>
+          <button onclick="resetCapexChecks()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-600 hover:text-white text-xs font-semibold text-slate-600 dark:text-slate-300 transition">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Reset Centang
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 text-xs uppercase font-mono">
+              <tr>
+                <th class="px-4 py-3 w-12 text-center">No</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Nama Alat / Perlengkapan</th>
+                <th class="px-4 py-3 text-right">Estimasi Harga</th>
+              </tr>
+            </thead>
+            <tbody id="capex-table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            <tfoot class="bg-amber-500/10 border-t-2 border-amber-500/30 font-mono">
+              <tr>
+                <td colspan="3" class="px-4 py-3.5 font-extrabold text-amber-700 dark:text-amber-300 uppercase">TOTAL</td>
+                <td class="px-4 py-3.5 text-right font-extrabold text-amber-700 dark:text-amber-300 text-base">Rp 7.600.000 - Rp 9.100.000</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // DATA: SOP 5 TAHAP
+    // =========================================================================
+    const sopSteps = [
+      { step: "1", title: "Cek Fisik & Luar", tool: "Mata / Mikroskop", rule: "Soket kotor, fleksibel sobek, part KW", action: "Ganti / bersihkan -> QC -> Selesai", color: "cyan", icon: "fa-eye" },
+      { step: "2", title: "Ukur Dingin", tool: "Diode Mode & Ohm", rule: "0.000 di jalur daya atau OL di jalur soket/sinyal", action: "Short -> 4A | OL -> Cek filter / Jumper / 4B", color: "emerald", icon: "fa-snowflake" },
+      { step: "3", title: "Ukur Hidup", tool: "USB Meter & PSU", rule: "Lonjak sebelum power, 0 mA, atau bootloop", action: "Lonjak -> 4A | 0 mA -> Cek tombol/PMIC | Bootloop -> Flash", color: "amber", icon: "fa-bolt" },
+      { step: "4A", title: "Isolasi Panas", tool: "Rosin / Thermal / Inject", rule: "Ada komponen kapasitor / IC panas berlebih", action: "Ganti kapasitor / IC -> Ulang Step 2", color: "rose", icon: "fa-fire" },
+      { step: "4B", title: "Isolasi Sinyal", tool: "Skematik / Simetris", rule: "Jalur putus di dalam IC / BGA", action: "Lanjut Step 5 (Angkat kaleng / IC / Reball)", color: "violet", icon: "fa-wave-square" },
+      { step: "5", title: "Eksekusi & Verifikasi", tool: "Blower / Solder / QC", rule: "Siap eksekusi jalur / IC", action: "Kerjakan bertahap -> Ulang Step 2 & 3 -> QC", color: "emerald", icon: "fa-screwdriver-wrench" }
+    ];
+
+    // =========================================================================
+    // DATA: CHECKLIST LENGKAP (A - E)
+    // =========================================================================
+    const checklistGroups = [
+      {
+        id: "A", title: "A. Cek Fisik & Luar (Step 1)", icon: "fa-magnifying-glass",
+        items: [
+          { id: "a1", text: "Kondisi fisik bodi, LCD, backdoor & kamera (retak/bengkok/bekas jatuh)" },
+          { id: "a2", text: "Cek indikator cairan / korosi di sekitar port USB, SIM tray, dan mesin" },
+          { id: "a3", text: "Cek soket baterai, LCD, fleksibel sub-board & jalur antena (kotor/kendor/sobek)" },
+          { id: "a4", text: "Cek kondisi part sebelumnya (apakah masih segel/original atau bekas servis/KW)" }
+        ]
+      },
+      {
+        id: "B", title: "B. Ukur Dingin (Step 2 — Baterai & Cas Dicabut)", icon: "fa-snowflake",
+        items: [
+          { id: "b1", text: "Ukur dioda jalur VBUS / USB_IN (normal 0.300–0.800, bukan 0.000 atau OL)" },
+          { id: "b2", text: "Ukur dioda jalur VBAT (konektor baterai) pastikan tidak short (0.000)" },
+          { id: "b3", text: "Ukur dioda jalur VPH_PWR / VSYS / VDD_MAIN (induk daya seluruh mesin)" },
+          { id: "b4", text: "Cek soket LCD / Touch / Kamera / Mic & nilai ohm speaker (~4–8 Ω)" }
+        ]
+      },
+      {
+        id: "C", title: "C. Ukur Hidup (Step 3 — PSU & USB Meter)", icon: "fa-bolt",
+        items: [
+          { id: "c1", text: "Cek arus PSU sebelum tombol power ditekan (wajib 0.000 A, tidak bocor/short)" },
+          { id: "c2", text: "Cek arus saat tombol power ditekan (naik bertahap normal, bukan stuck 0 mA)" },
+          { id: "c3", text: "Cek konsumsi arus USB Meter saat pengisian daya (5V / 9V fast charging normal)" },
+          { id: "c4", text: "Cek tegangan kerja nyata LDO/BUCK bila perlu (DC Volt: 1V8, 2V8, 3V0)" }
+        ]
+      },
+      {
+        id: "D", title: "D. Isolasi & Eksekusi (Step 4A/4B & 5)", icon: "fa-microchip",
+        items: [
+          { id: "d1", text: "Isolasi panas (rosin/thermal/inject) jika ditemukan jalur daya short" },
+          { id: "d2", text: "Ukur simetris / cek skematik jika ditemukan jalur putus (OL)" },
+          { id: "d3", text: "Konfirmasi hasil diagnosa & estimasi biaya ke pelanggan sebelum eksekusi" },
+          { id: "d4", text: "Ulangi ukur dingin & ukur hidup setelah perbaikan selesai" }
+        ]
+      },
+      {
+        id: "E", title: "E. Quality Control (QC) Akhir", icon: "fa-clipboard-check",
+        items: [
+          { id: "e1", text: "Layar, kecerahan, dan seluruh area layar sentuh (touchscreen) normal" },
+          { id: "e2", text: "Pengisian daya, persentase baterai, dan USB data normal" },
+          { id: "e3", text: "Sinyal seluler, Wi-Fi, Bluetooth, dan GPS berfungsi baik" },
+          { id: "e4", text: "Kamera depan/belakang, speaker, earpiece, mic, getar & sensor normal" },
+          { id: "e5", text: "Rakit rapi, baut lengkap, lem backdoor/LCD bersih & siap serah terima" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // DATA: TARGET KOMPETENSI (L1, L2, L3)
+    // =========================================================================
+    const competencyData = [
+      {
+        level: "L1",
+        label: "L1 — Dasar (SOP, Alat Ukur & Modul)",
+        items: [
+          { id: "k1", skill: "Membaca kondisi fisik, korosi, dan riwayat bongkaran unit tanpa merusak segel/frame", proof: "Lolos 10 unit inspeksi awal" },
+          { id: "k2", skill: "Menggunakan mode Dioda, Ohm, Buzzer, dan DC Volt dengan polaritas probe yang benar", proof: "Zero salah polaritas saat ukur" },
+          { id: "k3", skill: "Mengganti port/sub-board, baterai, fleksibel, dan LCD/OLED dengan lem & baut rapi", proof: "Lolos QC 5 unit berturut-turut" },
+          { id: "k4", skill: "Melakukan flash/EDL/BROM dasar & backup data sebelum eksekusi software", proof: "Selesai tanpa bootloop ulang" }
+        ]
+      },
+      {
+        level: "L2",
+        label: "L2 — Menengah (Ukur Hidup, Isolasi & Jumper)",
+        items: [
+          { id: "k5", skill: "Membaca grafik arus PSU & USB Meter (0.000 A idle, lonjak short, stuck 0 mA, fast charge)", proof: "Diagnosa tepat >= 8/10 kasus" },
+          { id: "k6", skill: "Mengisolasi short jalur VBUS/VBAT/VPH_PWR menggunakan rosin, thermal, atau injeksi terukur", proof: "Short hilang & nilai dioda normal" },
+          { id: "k7", skill: "Membaca skematik/bitmap untuk melacak V, VDD, BUCK/LDO, EN, RST, dan jalur simetris", proof: "Menemukan titik putus < 10 menit" },
+          { id: "k8", skill: "Jumper jalur putus mikro (filter, pad soket, jalur mic/LCD) dengan isolasi UV aman", proof: "Tidak short ke GND & tahan tarik" }
+        ]
+      },
+      {
+        level: "L3",
+        label: "L3 — Lanjutan (Microsoldering IC & BGA)",
+        items: [
+          { id: "k9", skill: "Mengatur profil panas/angin blower & solder station untuk angkat kaleng tanpa angkat pad", proof: "Pad utuh 100% di mikroskop" },
+          { id: "k10", skill: "Mengganti/reball IC pendukung (Charging, Audio, Display/Backlight, UFS/PMIC non-pair)", proof: "Boot normal & stabil stres uji" },
+          { id: "k11", skill: "Verifikasi ulang Ukur Dingin + Ukur Hidup + QC 20 poin sebelum serah terima", proof: "Komplain ulang/garansi < 3%" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // DATA: 6 TAHAP ALUR EKSEKUSI
+    // =========================================================================
+    const eksekusiSteps = [
+      { num: "1", badge: "Wajib Sebelum Bongkar", title: "Konfirmasi Kerusakan & Estimasi", icon: "fa-comments", color: "cyan", points: ["Laporkan hasil diagnosa secara transparan beserta risiko pengerjaan.", "Sampaikan rincian harga (harga sparepart + biaya jasa = total) dan estimasi waktu.", "Minta persetujuan pelanggan via chat WhatsApp atau tanda tangan nota."] },
+      { num: "2", badge: "Persiapan", title: "Persiapan Area & Komponen", icon: "fa-shield-halved", color: "amber", points: ["Siapkan sparepart pengganti yang sudah teruji sesuai kesepakatan kualitas.", "Gunakan pengaman anti-statis (ESD) dan matras kerja yang bersih.", "Pastikan baterai selalu terputus sebelum menyentuh jalur mesin."] },
+      { num: "3", badge: "Pengerjaan Inti", title: "Proses Eksekusi Sesuai Kategori", icon: "fa-screwdriver-wrench", color: "rose", points: ["Ringan / Modul: Bersihkan soket, ganti LCD/baterai/fleksibel/sub-board.", "Mesin / Microsoldering: Jumper jalur putus, ganti kapasitor/IC, atau reball BGA.", "Software / Bootloop: Backup data bila memungkinkan lalu flash firmware resmi."] },
+      { num: "4", badge: "Uji Teknis", title: "Pengujian Ulang (Dioda & Hidup)", icon: "fa-bolt", color: "violet", points: ["Ulangi ukur dingin (Dioda/Ohm) di area yang baru dikerjakan agar bebas short.", "Pasang sementara ke housing dan pantau arus booting di PSU / USB Meter.", "Pastikan tidak ada panas berlebih atau lonjakan arus tidak wajar."] },
+      { num: "5", badge: "Finishing", title: "Quality Control (QC) Akhir", icon: "fa-clipboard-check", color: "emerald", points: ["Cek layar, sentuh, pengisian daya, sinyal seluler, Wi-Fi/BT, kamera & audio.", "Rakit penuh, lem ulang backdoor/LCD dengan rapi, dan pastikan baut lengkap.", "Bersihkan seluruh bodi dan layar dari bekas lem, debu, atau sidik jari."] },
+      { num: "6", badge: "Penutup", title: "Serah Terima & Garansi", icon: "fa-handshake", color: "cyan", points: ["Dokumentasikan kondisi akhir (foto/video singkat) untuk arsip & laporan.", "Jelaskan hasil perbaikan, rincian biaya, dan ketentuan masa garansi servis.", "Kirim pesan penutup & ucapan terima kasih telah mempercayakan ke DRS DROID."] }
+    ];
+
+    // =========================================================================
+    // DATA: 30 KOMPONEN / BLOK MESIN
+    // =========================================================================
+    const komponenData = [
+      { cat: "Daya & Cas", name: "Port USB / Charger", func: "Pintu masuk listrik & data kabel", lines: "VBUS / USB_IN, CC1/CC2, USB_DP/DM", flow: "Kabel charger -> OVP/IC Charging & CPU" },
+      { cat: "Daya & Cas", name: "USB Redriver / PD Controller", func: "Pengatur fast charging tinggi & sinyal USB 3.x / video out", lines: "CC1/CC2, TX1/2, RX1/2, VBUS", flow: "Port USB <-> PD Controller -> CPU/IC Cas" },
+      { cat: "Daya & Cas", name: "Wireless Charging Coil & IC", func: "Penerima daya cas tanpa kabel (flagship)", lines: "WLC_IN, AC1/AC2 / RX_P/N, VOUT", flow: "Kumparan belakang -> IC WLC -> IC Cas" },
+      { cat: "Daya & Cas", name: "OVP / TVS / Surge Guard", func: "Pengaman lonjakan tegangan & listrik statis", lines: "VBUS_IN -> VBUS_OUT, GND", flow: "Port USB -> IC Charging (buang lonjakan ke GND)" },
+      { cat: "Daya & Cas", name: "Fuse & Resistor 0Ω / R_SENSE", func: "Sekring tipis & jembatan pengukur arus", lines: "VBAT_SENSE, CHG_ISENSE", flow: "Jalur utama daya (putus duluan jika short)" },
+      { cat: "Daya & Cas", name: "Baterai", func: "Penyimpan listrik utama HP", lines: "VBAT, BAT_ID, NTC/THM", flow: "Baterai -> IC Cas, PMIC, Fuel Gauge" },
+      { cat: "Daya & Cas", name: "Fuel Gauge / Battery IC", func: "Pembaca persentase (%) & kesehatan baterai", lines: "I2C (SDA/SCL), SRXP/SRXN", flow: "Baterai -> CPU / PMIC" },
+      { cat: "Daya & Cas", name: "IC Charging (Charger IC)", func: "Pengatur cas & pembuat jalur daya induk", lines: "VPH_PWR / VSYS / VDD_MAIN, CHG_EN", flow: "VBUS/VBAT -> PMIC, baterai, blok mesin" },
+      { cat: "Daya & Cas", name: "PMIC Utama", func: "Pembagi tegangan kecil ke seluruh IC", lines: "BUCK, LDO (1V8, 2V8, 3V0), RESET, PS_HOLD", flow: "VPH_PWR -> CPU, RAM, UFS, sensor, audio" },
+      { cat: "Daya & Cas", name: "Sub-PMIC / IF-PMIC", func: "IC daya sekunder (cas, lampu, getar)", lines: "VBUS, VPH_PWR, FG_SDA/SCL", flow: "USB/baterai -> PMIC utama, LED, haptic" },
+      { cat: "Daya & Cas", name: "Dual-PMIC / Modem PMIC", func: "PMIC khusus penyuplai daya blok 5G & PA", lines: "PA_VCC, VDD_MODEM, BUCK_RF", flow: "VPH_PWR -> Modem / Transceiver / PA" },
+      { cat: "Daya & Cas", name: "Thermistor (NTC)", func: "Sensor pengukur panas mesin/baterai", lines: "THM / NTC", flow: "Area baterai/CPU/cas -> PMIC" },
+      { cat: "Otak & Memori", name: "CPU / SoC", func: "Otak pemroses seluruh perintah HP", lines: "MIPI, I2C, SPI, I2S/PDM, USB, PCIe", flow: "PMIC -> CPU <-> RAM, storage, layar, RF" },
+      { cat: "Otak & Memori", name: "RAM (LPDDR)", func: "Memori kerja sementara", lines: "VDD1/VDD2/VDDQ, jalur data bus cepat", flow: "PMIC -> RAM <-> CPU" },
+      { cat: "Otak & Memori", name: "Storage (UFS / eMMC)", func: "Penyimpanan permanen (OS, foto, aplikasi)", lines: "VCC, VCCQ, TX/RX / DAT0–DAT7, CLK", flow: "PMIC -> Storage <-> CPU" },
+      { cat: "Layar & Sentuh", name: "IC Display / Backlight", func: "Pengatur gambar & lampu latar LCD/OLED", lines: "MIPI DSI, VSP/VSN, LED_A/K, PWM/EN", flow: "CPU & PMIC -> konektor LCD/OLED" },
+      { cat: "Layar & Sentuh", name: "eDP / Display Bridge", func: "Penerjemah sinyal layar (seri tertentu)", lines: "MIPI -> eDP, BL_EN", flow: "CPU -> bridge -> panel layar" },
+      { cat: "Layar & Sentuh", name: "Touch IC / Konektor TS", func: "Pembaca sentuhan jari", lines: "I2C (SDA/SCL), INT, RST, VDD", flow: "CPU & PMIC <-> panel sentuh" },
+      { cat: "Audio", name: "IC Audio / Codec / Smart PA", func: "Pengolah suara & penguat speaker", lines: "I2S/PDM, MIC_BIAS, MIC_P/N, SPK_P/N, HP_L/R", flow: "CPU <-> Audio IC -> mic, earpiece, speaker" },
+      { cat: "Modul Bawah", name: "Sub-Board (Papan Bawah)", func: "Papan tambahan (mic, cas, getar, antena)", lines: "Fleksibel utama (VBUS, MIC, GND, SUB_ANT)", flow: "Papan bawah <-> mesin atas" },
+      { cat: "Sinyal & Koneksi", name: "RF Transceiver & PA / FEM", func: "Pengolah sinyal seluler & penguat pancar", lines: "RF_TX/RX, MIPI RFFE, PA_VCC, ANT", flow: "Modem/CPU <-> PA/FEM <-> antena" },
+      { cat: "Sinyal & Koneksi", name: "WCN (Wi-Fi / BT Combo)", func: "Modul Wi-Fi, Bluetooth, kadang FM", lines: "PCIe/SDIO/UART, CLK_32K, RF_2G/5G", flow: "CPU <-> WCN <-> antena Wi-Fi/BT" },
+      { cat: "Sinyal & Koneksi", name: "GNSS / GPS IC", func: "Penerima sinyal satelit lokasi", lines: "UART/SPI, RF_GPS, LNA_EN", flow: "Antena GPS -> GNSS IC -> CPU" },
+      { cat: "Sinyal & Koneksi", name: "NFC Controller", func: "Pembaca kartu & pembayaran nirsentuh", lines: "SWP, I2C, NFC_ANT1/2, VEN", flow: "CPU <-> NFC <-> antena NFC" },
+      { cat: "Sinyal & Koneksi", name: "SIM Tray & eSIM / iSIM", func: "Pembaca kartu identitas seluler", lines: "SIM_CLK, SIM_DATA, SIM_RST, VSIM", flow: "PMIC/CPU <-> kartu SIM / chip eSIM" },
+      { cat: "Kamera & Sensor", name: "Kamera (Depan/Belakang)", func: "Penangkap foto/video", lines: "MIPI CSI, MCLK, I2C, AVDD/DVDD/IOVDD", flow: "CPU & PMIC <-> modul kamera" },
+      { cat: "Kamera & Sensor", name: "Sensor (Gyro/Prox/Finger/Light)", func: "Deteksi gerak, jarak, sidik jari, cahaya", lines: "I2C / SPI, INT, VDD", flow: "CPU & PMIC <-> sensor" },
+      { cat: "Kamera & Sensor", name: "Haptic Driver (LRA/ERM)", func: "Penggerak motor getar", lines: "I2C / PWM, DRV_P/N", flow: "CPU/PMIC -> driver -> motor getar" },
+      { cat: "Proteksi & Pasif", name: "ESD / EMI Filter Array", func: "Peredam gangguan sinyal & statis di soket", lines: "Filter seri di jalur MIPI, SIM, LCD, CAM", flow: "Antara soket luar <-> jalur ke CPU/IC" },
+      { cat: "Servis & Debug", name: "Test Point / Debug Pads", func: "Titik ukur & boot darurat (EDL/BROM)", lines: "USB_DM/DP, GND, PWR_KEY, VOL_DOWN", flow: "Papan mesin <-> PC / multitester" }
+    ];
+
+    // =========================================================================
+    // DATA: MATERI ALAT UKUR
+    // =========================================================================
+    const alatData = [
+      { mode: "Mode Dioda", symbol: "->|-", condition: "Mati (Baterai & cas dicabut)", probe: "Merah ke GND, Hitam ke Pin", usage: "Cek jalur soket (LCD/mic/cas), cek short & jalur putus", normal: "0.300 - 0.800 (tergantung jalur)", broken: "0.000 (short) atau OL (putus)", color: "cyan" },
+      { mode: "Mode Ohm", symbol: "Ω", condition: "Mati (Baterai & cas dicabut)", probe: "Bebas (bolak-balik sama saja)", usage: "Cek resistor, speaker, lilitan/coil, cek half-short", normal: "Sesuai nilai (speaker ~4-8Ω)", broken: "OL (putus) atau nilai melenceng jauh", color: "emerald" },
+      { mode: "Mode Buzzer", symbol: ")))", condition: "Mati (Baterai & cas dicabut)", probe: "Bebas (ujung ke ujung)", usage: "Melacak titik putus kabel/jalur tembaga secara cepat", normal: "Bunyi 'tit' jika nyambung", broken: "Tidak bunyi jika putus", color: "amber" },
+      { mode: "Mode DC Volt", symbol: "V=//AUTO", condition: "Hidup / Dicolok Charger", probe: "Hitam ke GND, Merah ke Titik Ukur", usage: "Cek tegangan kerja nyata (VBUS 5V/9V, VBAT ~3.8V, LDO)", normal: "Sesuai spesifikasi jalur (5.0V, 1.8V, 2.8V)", broken: "0V (tegangan tidak keluar) atau drop", color: "violet" },
+      { mode: "PSU & USB Meter", symbol: "A / mA", condition: "Dihubungkan ke mesin / port cas", probe: "Sesuai kutub (+/-)", usage: "Baca konsumsi arus (Ampere) saat boot, matot, atau ngecas", normal: "Arus boot naik bertahap normal", broken: "Arus langsung lonjak sebelum power ditekan (short)", color: "rose" }
+    ];
+
+    // =========================================================================
+    // DATA: KAMUS SKEMATIK (12)
+    // =========================================================================
+    const kamusData = [
+      { code: "V / VDD / VCC", meaning: "Jalur Listrik / Tegangan", desc: "Angka di belakang menunjukkan voltase (misal 1V8 = 1,8 Volt, 2V8 = 2,8 Volt)." },
+      { code: "VBUS -> VBAT -> VPH_PWR", meaning: "Urutan Aliran Listrik Utama", desc: "VBUS (dari cas) -> VBAT (dari baterai) -> VPH_PWR/VSYS (induk daya seluruh mesin)." },
+      { code: "BUCK & LDO", meaning: "Tegangan Turunan PMIC", desc: "Listrik kecil yang sudah distabilkan PMIC untuk menyuplai CPU, kamera, sensor, dll." },
+      { code: "_P / _N", meaning: "Jalur Pasangan (Plus / Minus)", desc: "Dua jalur sinyal yang bekerja berpasangan (umum di mic, speaker, USB, layar)." },
+      { code: "EN", meaning: "Enable (Perintah Nyala)", desc: "Sinyal dari CPU/PMIC untuk membangunkan atau mengaktifkan sebuah IC." },
+      { code: "RST", meaning: "Reset", desc: "Sinyal untuk me-restart IC jika terjadi macet/hang." },
+      { code: "INT / IRQ", meaning: "Interrupt (Lapor)", desc: "Sinyal laporan dari sensor/touchscreen ke CPU bahwa ada sentuhan atau gerakan." },
+      { code: "CLK", meaning: "Clock (Detak Jam)", desc: "Sinyal pewaktu agar antar-IC bekerja sinkron (misal 32KHz atau 26MHz)." },
+      { code: "FB / SENSE", meaning: "Feedback (Umpan Balik)", desc: "Jalur pengecekan agar tegangan output IC tetap stabil." },
+      { code: "PS_HOLD / PON", meaning: "Power Hold", desc: "Sinyal penahan agar HP tetap menyala setelah tombol power dilepas." },
+      { code: "NC", meaning: "No Connection", desc: "Pin kosong / tidak terhubung ke mana-mana (wajib OL, jangan di-jumper)." },
+      { code: "GND", meaning: "Ground (Massa / 0V)", desc: "Titik nol tegangan, tujuan probe merah saat mengukur mode dioda." }
+    ];
+
+    // =========================================================================
+    // DATA: TARGET BELI ALAT / CAPEX (13 ITEM)
+    // =========================================================================
+    const capexData = [
+      { id: "cap1", name: "Sugon 858d", min: 900000, max: 900000 },
+      { id: "cap2", name: "Solder station t210s", min: 750000, max: 750000 },
+      { id: "cap3", name: "Microskop trino kular", min: 1500000, max: 3000000 },
+      { id: "cap4", name: "Pemisah lcd (separator sunshine)", min: 600000, max: 600000 },
+      { id: "cap5", name: "Bubble remover", min: 200000, max: 200000 },
+      { id: "cap6", name: "Set pisau ic", min: 100000, max: 100000 },
+      { id: "cap7", name: "Set pinset relive", min: 100000, max: 100000 },
+      { id: "cap8", name: "Set obeng", min: 100000, max: 100000 },
+      { id: "cap9", name: "Pembersih lem oca", min: 250000, max: 250000 },
+      { id: "cap10", name: "Grinder pen", min: 300000, max: 300000 },
+      { id: "cap11", name: "Kursi service", min: 500000, max: 500000 },
+      { id: "cap12", name: "Meja service", min: 1600000, max: 1600000 },
+      { id: "cap13", name: "Etalase", min: 700000, max: 700000 }
+    ];
+
+    // =========================================================================
+    // STATE & LOCAL STORAGE
+    // =========================================================================
+    const STORAGE_KEY = "drs_droid_sop_state_v2";
+    let appState = { meta: {}, checks: {}, notes: {}, capex: {}, competency: {}, compNotes: {} };
+    let selectedCategory = "Semua";
+    let selectedCompLevel = "Semua";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("drs_droid_sop_state_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = {
+            meta: parsed.meta || {},
+            checks: parsed.checks || {},
+            notes: parsed.notes || {},
+            capex: parsed.capex || {},
+            competency: parsed.competency || {},
+            compNotes: parsed.compNotes || {}
+          };
+        }
+      } catch (e) {
+        console.warn("Gagal memuat state:", e);
+      }
+      if (!appState.meta.tanggal) {
+        appState.meta.tanggal = new Date().toISOString().split("T")[0];
+      }
+    }
+
+    const SYNC_CFG_KEY = "drs_droid_sync_config_v1";
+    let syncConfig = { url: "", token: "", auto: true, lastSync: "" };
+    let syncTimer = null;
+    let isSyncing = false;
+
+    const GAS_CODE_TEMPLATE = `// DRS DROID — Google Apps Script Cloud Sync (Tempel di Code.gs)
+const SHEET_NAME = "DRS_DROID_DATA";
+const SECRET_TOKEN = ""; // Opsional: isi jika pakai Token Keamanan di web
+
+function getStoreSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.getRange("A1:B1").setValues([["updatedAt", "payload_json"]]);
+  }
+  return sh;
+}
+
+function doGet(e) {
+  const token = (e && e.parameter && e.parameter.token) || "";
+  if (SECRET_TOKEN && token !== SECRET_TOKEN) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Token tidak valid" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const sh = getStoreSheet();
+  const updatedAt = sh.getRange("A2").getValue() || "";
+  const raw = sh.getRange("B2").getValue() || "{}";
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true,
+    updatedAt: updatedAt,
+    data: JSON.parse(raw || "{}")
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents || "{}");
+    if (SECRET_TOKEN && body.token !== SECRET_TOKEN) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Token tidak valid" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    const sh = getStoreSheet();
+    const now = new Date().toISOString();
+    sh.getRange("A2").setValue(now);
+    sh.getRange("B2").setValue(JSON.stringify(body.data || {}));
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, updatedAt: now }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+    function loadSyncConfig() {
+      try {
+        const raw = localStorage.getItem(SYNC_CFG_KEY);
+        if (raw) syncConfig = { ...syncConfig, ...JSON.parse(raw) };
+      } catch (e) {}
+      updateSyncUI(syncConfig.url ? "idle" : "local");
+    }
+
+    function saveSyncConfig() {
+      const url = (document.getElementById("sync-url-input")?.value || "").trim();
+      const token = (document.getElementById("sync-token-input")?.value || "").trim();
+      const auto = !!document.getElementById("sync-auto-toggle")?.checked;
+      syncConfig = { ...syncConfig, url, token, auto };
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncConfig));
+      updateSyncUI(url ? "idle" : "local");
+      showToast(url ? "Pengaturan Cloud Sync disimpan!" : "Mode Lokal aktif.");
+      if (url && auto) pullFromCloud(false);
+    }
+
+    function openSyncModal() {
+      const m = document.getElementById("sync-modal");
+      if (!m) return;
+      document.getElementById("sync-url-input").value = syncConfig.url || "";
+      document.getElementById("sync-token-input").value = syncConfig.token || "";
+      document.getElementById("sync-auto-toggle").checked = syncConfig.auto !== false;
+      const preview = document.getElementById("gas-code-preview");
+      if (preview) preview.value = GAS_CODE_TEMPLATE;
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeSyncModal() {
+      const m = document.getElementById("sync-modal");
+      if (m) { m.classList.add("hidden"); m.classList.remove("flex"); }
+    }
+
+    function copyGasCode() {
+      copyToClipboard(GAS_CODE_TEMPLATE, "Kode Code.gs berhasil disalin!", "Gagal menyalin kode.");
+    }
+
+    function updateSyncUI(status, customText) {
+      const dot = document.getElementById("sync-dot");
+      const label = document.getElementById("sync-label");
+      const mDot = document.getElementById("modal-sync-dot");
+      const mText = document.getElementById("modal-sync-text");
+      const last = document.getElementById("last-sync-time");
+
+      const styles = {
+        local:   { d: "bg-slate-400", t: "Lokal", mt: "Belum terhubung ke Cloud (Mode Lokal)" },
+        idle:    { d: "bg-cyan-400", t: "Siap Sync", mt: "Terhubung ke Google Sheets (Siap Sync)" },
+        syncing: { d: "bg-amber-400 animate-pulse", t: "Sync...", mt: "Menyinkronkan data..." },
+        ok:      { d: "bg-emerald-500", t: "Tersinkron", mt: "Data tersinkron dengan Cloud" },
+        error:   { d: "bg-rose-500", t: "Sync Gagal", mt: customText || "Gagal terhubung ke URL Apps Script" }
+      };
+      const st = styles[status] || styles.local;
+      if (dot) dot.className = "w-2 h-2 rounded-full " + st.d;
+      if (label) label.textContent = st.t;
+      if (mDot) mDot.className = "w-2.5 h-2.5 rounded-full " + st.d;
+      if (mText) mText.textContent = st.mt;
+      if (last) last.textContent = "Terakhir sync: " + (syncConfig.lastSync ? new Date(syncConfig.lastSync).toLocaleString("id-ID") : "-");
+    }
+
+    function saveState(skipCloud = false) {
+      appState._updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn("Gagal menyimpan state:", e);
+      }
+      if (!skipCloud && syncConfig.url && syncConfig.auto) {
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => pushToCloud(false), 1500);
+      }
+    }
+
+    async function pushToCloud(manual = false) {
+      if (!syncConfig.url) {
+        if (manual) showToast("Isi URL Web App Google Apps Script dulu.", true);
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      updateSyncUI("syncing");
+      try {
+        const res = await fetch(syncConfig.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: syncConfig.token, data: appState })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "Respon gagal");
+        syncConfig.lastSync = json.updatedAt || new Date().toISOString();
+        localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncConfig));
+        updateSyncUI("ok");
+        if (manual) showToast("Data berhasil dikirim ke Google Sheets!");
+      } catch (err) {
+        console.warn("Push error:", err);
+        updateSyncUI("error", "Gagal kirim: " + err.message);
+        if (manual) showToast("Gagal push ke Cloud: " + err.message, true);
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pullFromCloud(manual = false) {
+      if (!syncConfig.url) {
+        if (manual) showToast("Isi URL Web App Google Apps Script dulu.", true);
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      updateSyncUI("syncing");
+      try {
+        const sep = syncConfig.url.includes("?") ? "&" : "?";
+        const url = syncConfig.token ? `${syncConfig.url}${sep}token=${encodeURIComponent(syncConfig.token)}` : syncConfig.url;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "Respon gagal");
+        if (json.data && Object.keys(json.data).length > 0) {
+          appState = {
+            meta: json.data.meta || {},
+            checks: json.data.checks || {},
+            notes: json.data.notes || {},
+            capex: json.data.capex || {},
+            competency: json.data.competency || {},
+            compNotes: json.data.compNotes || {},
+            _updatedAt: json.updatedAt || json.data._updatedAt || new Date().toISOString()
+          };
+          saveState(true);
+          renderAllDataViews();
+          if (manual) showToast("Data terbaru berhasil ditarik dari Cloud!");
+        } else if (manual) {
+          showToast("Cloud masih kosong. Klik Push untuk unggah data saat ini.");
+        }
+        syncConfig.lastSync = json.updatedAt || new Date().toISOString();
+        localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncConfig));
+        updateSyncUI("ok");
+      } catch (err) {
+        console.warn("Pull error:", err);
+        updateSyncUI("error", "Gagal tarik: " + err.message);
+        if (manual) showToast("Gagal tarik dari Cloud: " + err.message, true);
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function renderAllDataViews() {
+      renderMeta();
+      renderChecklist();
+      updateProgress();
+      renderCompetency();
+      renderCapex();
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `drs-droid-backup-${new Date().toISOString().split("T")[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("File backup JSON diunduh!");
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          appState = {
+            meta: parsed.meta || {},
+            checks: parsed.checks || {},
+            notes: parsed.notes || {},
+            capex: parsed.capex || {},
+            competency: parsed.competency || {},
+            compNotes: parsed.compNotes || {}
+          };
+          saveState();
+          renderAllDataViews();
+          showToast("Backup JSON berhasil dipulihkan!");
+        } catch (err) {
+          showToast("File JSON tidak valid.", true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // =========================================================================
+    // THEME TOGGLE
+    // =========================================================================
+    function initTheme() {
+      const saved = localStorage.getItem("drs_droid_theme") || "dark";
+      const html = document.documentElement;
+      const icon = document.getElementById("theme-icon");
+      if (saved === "dark") {
+        html.classList.add("dark");
+        if (icon) icon.className = "fa-solid fa-sun";
+      } else {
+        html.classList.remove("dark");
+        if (icon) icon.className = "fa-solid fa-moon";
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle("dark");
+      localStorage.setItem("drs_droid_theme", isDark ? "dark" : "light");
+      const icon = document.getElementById("theme-icon");
+      if (icon) icon.className = isDark ? "fa-solid fa-sun" : "fa-solid fa-moon";
+    }
+
+    // =========================================================================
+    // NAVIGATION TABS
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle("bg-cyan-500", isActive);
+        btn.classList.toggle("text-slate-950", isActive);
+        btn.classList.toggle("shadow-sm", isActive);
+        btn.classList.toggle("text-slate-600", !isActive);
+        btn.classList.toggle("dark:text-slate-300", !isActive);
+        btn.classList.toggle("hover:bg-slate-100", !isActive);
+        btn.classList.toggle("dark:hover:bg-slate-800", !isActive);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // =========================================================================
+    // RENDER: DASHBOARD SOP CARDS
+    // =========================================================================
+    function renderSopCards() {
+      const colorMap = {
+        cyan: "border-cyan-500/40 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10",
+        emerald: "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
+        amber: "border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10",
+        rose: "border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10",
+        violet: "border-violet-500/40 text-violet-600 dark:text-violet-400 bg-violet-500/10"
+      };
+      const container = document.getElementById("sop-cards-container");
+      if (!container) return;
+      container.innerHTML = sopSteps.map(s => `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-4 hover:border-cyan-500/60 transition cursor-pointer" onclick="switchTab('checklist')">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 rounded-lg font-mono font-extrabold text-xs border ${colorMap[s.color]}">STEP ${s.step}</span>
+            <i class="fa-solid ${s.icon} text-lg ${colorMap[s.color].split(' ').slice(1, 3).join(' ')}"></i>
+          </div>
+          <h4 class="font-bold text-base mb-1">${s.title}</h4>
+          <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-2"><i class="fa-solid fa-wrench mr-1"></i>${s.tool}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mb-2"><strong>Aturan:</strong> ${s.rule}</p>
+          <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-2 border-t border-slate-200 dark:border-slate-700/70">
+            <i class="fa-solid fa-arrow-right mr-1"></i>${s.action}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: CHECKLIST UNIT
+    // =========================================================================
+    function renderMeta() {
+      ["teknisi", "nota", "tipe", "tanggal", "keluhan"].forEach(k => {
+        const el = document.getElementById(`meta-${k}`);
+        if (el) el.value = appState.meta[k] || "";
+      });
+    }
+
+    function saveMeta() {
+      ["teknisi", "nota", "tipe", "tanggal", "keluhan"].forEach(k => {
+        const el = document.getElementById(`meta-${k}`);
+        if (el) appState.meta[k] = el.value;
+      });
+      saveState();
+    }
+
+    function setCheckStatus(id, status) {
+      appState.checks[id] = appState.checks[id] === status ? null : status;
+      saveState();
+      renderChecklist();
+      updateProgress();
+    }
+
+    function saveNote(id, value) {
+      appState.notes[id] = value;
+      saveState();
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById("checklist-container");
+      if (!container) return;
+      container.innerHTML = checklistGroups.map(g => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm print-card">
+          <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+            <i class="fa-solid ${g.icon} text-cyan-500"></i>
+            <h3 class="font-bold text-sm sm:text-base">${g.title}</h3>
+          </div>
+          <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            ${g.items.map(item => {
+              const st = appState.checks[item.id];
+              const note = appState.notes[item.id] || "";
+              return `
+                <div class="p-4 flex flex-col lg:flex-row lg:items-center gap-3">
+                  <div class="flex-1 text-sm text-slate-700 dark:text-slate-200">${item.text}</div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="setCheckStatus('${item.id}', 'normal')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${st === 'normal' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-500'}">
+                      <i class="fa-solid fa-check mr-1"></i> Normal
+                    </button>
+                    <button onclick="setCheckStatus('${item.id}', 'issue')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${st === 'issue' ? 'bg-rose-600 text-white border-rose-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-rose-500'}">
+                      <i class="fa-solid fa-xmark mr-1"></i> Bermasalah
+                    </button>
+                    <input type="text" value="${escapeHtml(note)}" oninput="saveNote('${item.id}', this.value)" placeholder="Catatan..."
+                      class="px-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 w-full sm:w-44 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateProgress() {
+      const allItems = checklistGroups.flatMap(g => g.items);
+      const total = allItems.length;
+      let checked = 0, normal = 0, issue = 0;
+      allItems.forEach(i => {
+        if (appState.checks[i.id] === "normal") { checked++; normal++; }
+        else if (appState.checks[i.id] === "issue") { checked++; issue++; }
+      });
+      const pct = total ? Math.round((checked / total) * 100) : 0;
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt("header-progress-text", `${pct}%`);
+      setTxt("nav-badge-progress", `${pct}%`);
+      setTxt("stat-percent", `${pct}%`);
+      setTxt("stat-checked", checked);
+      setTxt("stat-total", total);
+      setTxt("stat-normal", normal);
+      setTxt("stat-issue", issue);
+      setTxt("progress-label", `${pct}% (${checked}/${total})`);
+      const bar = document.getElementById("progress-bar");
+      if (bar) bar.style.width = `${pct}%`;
+    }
+
+    function copyChecklistReport() {
+      const m = appState.meta;
+      let lines = [
+        `*DRS DROID — LAPORAN CHECKLIST SERVIS HP*`,
+        `Nota: ${m.nota || "-"} | Tanggal: ${m.tanggal || "-"}`,
+        `Teknisi: ${m.teknisi || "-"} | Tipe: ${m.tipe || "-"}`,
+        `Keluhan Awal: ${m.keluhan || "-"}`,
+        `--------------------------------`
+      ];
+      checklistGroups.forEach(g => {
+        lines.push(`\n*${g.title}*`);
+        g.items.forEach(i => {
+          const st = appState.checks[i.id];
+          const icon = st === "normal" ? "✅ Normal" : st === "issue" ? "❌ Bermasalah" : "⬜ Belum dicek";
+          const note = appState.notes[i.id] ? ` (Catatan: ${appState.notes[i.id]})` : "";
+          lines.push(`- ${i.text}: ${icon}${note}`);
+        });
+      });
+      copyToClipboard(lines.join("\n"), "Laporan checklist berhasil disalin!", "Gagal menyalin laporan.");
+    }
+
+    function printReport() {
+      const ts = document.getElementById("print-timestamp");
+      if (ts) ts.textContent = new Date().toLocaleString("id-ID");
+      window.print();
+    }
+
+    function openConfirmModal() {
+      const m = document.getElementById("confirm-modal");
+      if (m) { m.classList.remove("hidden"); m.classList.add("flex"); }
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById("confirm-modal");
+      if (m) { m.classList.add("hidden"); m.classList.remove("flex"); }
+    }
+
+    function executeResetChecklist() {
+      appState.meta = { tanggal: new Date().toISOString().split("T")[0] };
+      appState.checks = {};
+      appState.notes = {};
+      saveState();
+      renderMeta();
+      renderChecklist();
+      updateProgress();
+      closeConfirmModal();
+      showToast("Checklist unit direset (Capex & Kompetensi tetap aman).");
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: TARGET KOMPETENSI (L1, L2, L3)
+    // =========================================================================
+    function renderCompetencyFilters() {
+      const el = document.getElementById("comp-filters");
+      if (!el) return;
+      const levels = ["Semua", "L1", "L2", "L3"];
+      el.innerHTML = levels.map(lv => `
+        <button onclick="selectCompLevel('${lv}')"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${selectedCompLevel === lv ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'}">
+          ${lv}
+        </button>
+      `).join("");
+    }
+
+    function selectCompLevel(lv) {
+      selectedCompLevel = lv;
+      renderCompetencyFilters();
+      renderCompetency();
+    }
+
+    function toggleCompetency(id) {
+      appState.competency[id] = !appState.competency[id];
+      saveState();
+      renderCompetency();
+    }
+
+    function saveCompNote(id, val) {
+      appState.compNotes[id] = val;
+      saveState();
+    }
+
+    function resetCompetencyChecks() {
+      appState.competency = {};
+      appState.compNotes = {};
+      saveState();
+      renderCompetency();
+      showToast("Target kompetensi direset.");
+    }
+
+    function renderCompetency() {
+      const container = document.getElementById("competency-container");
+      if (!container) return;
+
+      const stats = competencyData.map(grp => {
+        const done = grp.items.filter(i => !!appState.competency[i.id]).length;
+        const pct = grp.items.length ? Math.round((done / grp.items.length) * 100) : 0;
+        return { level: grp.level, done, total: grp.items.length, pct };
+      });
+
+      const byLv = Object.fromEntries(stats.map(s => [s.level, s]));
+      const setBar = (lv, tId, bId) => {
+        const s = byLv[lv] || { done: 0, total: 0, pct: 0 };
+        const t = document.getElementById(tId);
+        const b = document.getElementById(bId);
+        if (t) t.textContent = `${s.pct}% (${s.done}/${s.total})`;
+        if (b) b.style.width = `${s.pct}%`;
+      };
+      setBar("L1", "comp-l1-text", "comp-l1-bar");
+      setBar("L2", "comp-l2-text", "comp-l2-bar");
+      setBar("L3", "comp-l3-text", "comp-l3-bar");
+
+      const allDone = stats.reduce((a, b) => a + b.done, 0);
+      const allTotal = stats.reduce((a, b) => a + b.total, 0);
+      const totalPct = allTotal ? Math.round((allDone / allTotal) * 100) : 0;
+
+      let levelName = "Belum Lulus L1";
+      if (byLv.L1?.pct === 100 && byLv.L2?.pct === 100 && byLv.L3?.pct === 100) levelName = "L3 — Master Teknis";
+      else if (byLv.L1?.pct === 100 && byLv.L2?.pct === 100) levelName = "L2 — Teknisi Menengah";
+      else if (byLv.L1?.pct === 100) levelName = "L1 — Teknisi Dasar";
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt("nav-badge-kompetensi", `${totalPct}%`);
+      setTxt("comp-level-badge", levelName);
+      setTxt("stat-comp-pct", `${totalPct}%`);
+      setTxt("stat-comp-label", levelName);
+
+      const visible = competencyData.filter(g => selectedCompLevel === "Semua" || g.level === selectedCompLevel);
+      container.innerHTML = visible.map(grp => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="font-bold text-sm sm:text-base">${grp.label}</h3>
+            <span class="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">${byLv[grp.level].done}/${byLv[grp.level].total}</span>
+          </div>
+          <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            ${grp.items.map(item => {
+              const done = !!appState.competency[item.id];
+              const note = appState.compNotes[item.id] || "";
+              return `
+                <div class="p-4 flex flex-col lg:flex-row lg:items-center gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                  <button onclick="toggleCompetency('${item.id}')" class="flex-1 text-left flex items-start gap-3">
+                    <span class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${done ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-slate-400 dark:border-slate-600'}">
+                      ${done ? '<i class="fa-solid fa-check text-[11px]"></i>' : ''}
+                    </span>
+                    <div>
+                      <div class="text-sm font-medium ${done ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${item.skill}</div>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">Bukti target: ${item.proof}</div>
+                    </div>
+                  </button>
+                  <input type="text" value="${escapeHtml(note)}" oninput="saveCompNote('${item.id}', this.value)" placeholder="Catatan / unit uji..."
+                    class="px-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 w-full lg:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function copyCompetencyReport() {
+      const lines = ["*DRS DROID — REKAP TARGET KOMPETENSI*"];
+      competencyData.forEach(grp => {
+        lines.push(`\n*${grp.label}*`);
+        grp.items.forEach(i => {
+          const st = appState.competency[i.id] ? "✅" : "⬜";
+          const note = appState.compNotes[i.id] ? ` — ${appState.compNotes[i.id]}` : "";
+          lines.push(`${st} ${i.skill}${note}`);
+        });
+      });
+      copyToClipboard(lines.join("\n"), "Rekap kompetensi berhasil disalin!", "Gagal menyalin rekap.");
+    }
+
+    // =========================================================================
+    // RENDER: ENSIKLOPEDIA KOMPONEN (30)
+    // =========================================================================
+    function renderCategoryFilters() {
+      const cats = ["Semua", ...new Set(komponenData.map(k => k.cat))];
+      const container = document.getElementById("category-filters");
+      if (!container) return;
+      container.innerHTML = cats.map(c => `
+        <button onclick="selectCategory('${c}')"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${selectedCategory === c ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-cyan-500'}">
+          ${c}
+        </button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryFilters();
+      renderKomponen();
+    }
+
+    function renderKomponen() {
+      const q = (document.getElementById("search-komponen")?.value || "").toLowerCase().trim();
+      const filtered = komponenData.filter(k => {
+        const matchCat = selectedCategory === "Semua" || k.cat === selectedCategory;
+        const matchQ = !q ||
+          k.name.toLowerCase().includes(q) ||
+          k.cat.toLowerCase().includes(q) ||
+          k.func.toLowerCase().includes(q) ||
+          k.lines.toLowerCase().includes(q) ||
+          k.flow.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      const grid = document.getElementById("komponen-grid");
+      if (!grid) return;
+      grid.innerHTML = filtered.map(k => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-500/60 rounded-2xl p-4 shadow-sm transition space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h4 class="font-bold text-sm sm:text-base">${k.name}</h4>
+            <span class="shrink-0 text-[10px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-600 dark:text-cyan-400">${k.cat}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">${k.func}</p>
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-[11px] font-mono text-amber-600 dark:text-amber-400 break-words">
+            <i class="fa-solid fa-code-branch mr-1"></i> ${k.lines}
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">
+            <i class="fa-solid fa-arrow-right-arrow-left mr-1 text-emerald-500"></i> ${k.flow}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // RENDER: ALUR EKSEKUSI (6 TAHAP)
+    // =========================================================================
+    function renderEksekusiSteps() {
+      const container = document.getElementById("eksekusi-steps-container");
+      if (!container) return;
+      const colorMap = {
+        cyan: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/30",
+        emerald: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+        amber: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+        rose: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+        violet: "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/30"
+      };
+      container.innerHTML = eksekusiSteps.map(s => `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-5 flex flex-col gap-3 hover:border-cyan-500/50 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border ${colorMap[s.color] || colorMap.cyan}">
+              ${s.num}. ${s.badge}
+            </span>
+            <i class="fa-solid ${s.icon} text-lg ${(colorMap[s.color] || colorMap.cyan).split(' ').slice(1, 3).join(' ')}"></i>
+          </div>
+          <h4 class="font-bold text-base">${s.title}</h4>
+          <ul class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+            ${s.points.map(p => `<li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-500 mt-0.5 shrink-0"></i><span>${p}</span></li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // RENDER: MATERI ALAT UKUR
+    // =========================================================================
+    function renderAlat() {
+      const cards = document.getElementById("alat-cards");
+      const tbody = document.getElementById("alat-table-body");
+      const colorMap = {
+        cyan: "border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
+        emerald: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        amber: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+        violet: "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
+        rose: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+      };
+      if (cards) {
+        cards.innerHTML = alatData.map(a => `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-bold text-base">${a.mode}</h3>
+              <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-bold border ${colorMap[a.color] || colorMap.cyan}">${escapeHtml(a.symbol)}</span>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300">${a.usage}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                <span class="block text-[10px] uppercase font-mono text-slate-400">Kondisi HP</span>
+                <span class="font-semibold">${a.condition}</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                <span class="block text-[10px] uppercase font-mono text-slate-400">Posisi Probe</span>
+                <span class="font-semibold">${a.probe}</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <span class="block text-[10px] uppercase font-mono text-emerald-600 dark:text-emerald-400">Nilai Normal</span>
+                <span class="font-semibold text-emerald-700 dark:text-emerald-300">${a.normal}</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                <span class="block text-[10px] uppercase font-mono text-rose-600 dark:text-rose-400">Tanda Rusak</span>
+                <span class="font-semibold text-rose-700 dark:text-rose-300">${a.broken}</span>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+      if (tbody) {
+        tbody.innerHTML = alatData.map(a => `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3 font-semibold">${a.mode}</td>
+            <td class="px-4 py-3 font-mono text-cyan-600 dark:text-cyan-400">${escapeHtml(a.symbol)}</td>
+            <td class="px-4 py-3 text-xs">${a.condition}</td>
+            <td class="px-4 py-3 text-xs">${a.probe}</td>
+            <td class="px-4 py-3 text-xs text-emerald-600 dark:text-emerald-400 font-medium">${a.normal}</td>
+            <td class="px-4 py-3 text-xs text-rose-600 dark:text-rose-400 font-medium">${a.broken}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    // =========================================================================
+    // RENDER: KAMUS SKEMATIK (12)
+    // =========================================================================
+    function renderKamus() {
+      const grid = document.getElementById("kamus-grid");
+      if (!grid) return;
+      const q = (document.getElementById("search-kamus")?.value || "").toLowerCase().trim();
+      const filtered = kamusData.filter(item =>
+        !q ||
+        item.code.toLowerCase().includes(q) ||
+        item.meaning.toLowerCase().includes(q) ||
+        item.desc.toLowerCase().includes(q)
+      );
+      grid.innerHTML = filtered.map(item => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500/60 rounded-2xl p-4 shadow-sm transition space-y-2">
+          <div class="inline-block px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono font-bold text-xs">
+            ${escapeHtml(item.code)}
+          </div>
+          <h4 class="font-bold text-sm sm:text-base">${item.meaning}</h4>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${item.desc}</p>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // RENDER: TARGET BELI ALAT / CAPEX
+    // =========================================================================
+    function formatRupiahRange(min, max) {
+      const fmt = n => "Rp " + n.toLocaleString("id-ID");
+      return min === max ? fmt(min) : `${fmt(min)} - ${fmt(max)}`;
+    }
+
+    function toggleCapexItem(id) {
+      appState.capex[id] = !appState.capex[id];
+      saveState();
+      renderCapex();
+    }
+
+    function resetCapexChecks() {
+      appState.capex = {};
+      saveState();
+      renderCapex();
+      showToast("Centang Target Beli Alat direset.");
+    }
+
+    function renderCapex() {
+      const tbody = document.getElementById("capex-table-body");
+      if (!tbody) return;
+      let boughtCount = 0;
+      let boughtMin = 0, boughtMax = 0;
+      let totalMin = 0, totalMax = 0;
+
+      tbody.innerHTML = capexData.map((item, idx) => {
+        const checked = !!appState.capex[item.id];
+        totalMin += item.min;
+        totalMax += item.max;
+        if (checked) {
+          boughtCount++;
+          boughtMin += item.min;
+          boughtMax += item.max;
+        }
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition ${checked ? 'bg-emerald-500/5 dark:bg-emerald-500/10' : ''}">
+            <td class="px-4 py-3 text-center font-mono text-slate-500">${idx + 1}</td>
+            <td class="px-4 py-3">
+              <button onclick="toggleCapexItem('${item.id}')"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${checked ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-500'}">
+                <i class="fa-solid ${checked ? 'fa-check' : 'fa-circle'} text-[10px]"></i>
+                ${checked ? 'Dibeli' : 'Belum'}
+              </button>
+            </td>
+            <td class="px-4 py-3 font-semibold ${checked ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${item.name}</td>
+            <td class="px-4 py-3 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">${formatRupiahRange(item.min, item.max)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const pct = Math.round((boughtCount / capexData.length) * 100);
+      const progTxt = document.getElementById("capex-progress-text");
+      const progBar = document.getElementById("capex-progress-bar");
+      const boughtTxt = document.getElementById("capex-bought-text");
+      const remTxt = document.getElementById("capex-remaining-text");
+      if (progTxt) progTxt.textContent = `${boughtCount}/${capexData.length} (${pct}%)`;
+      if (progBar) progBar.style.width = `${pct}%`;
+      if (boughtTxt) boughtTxt.textContent = formatRupiahRange(boughtMin, boughtMax);
+      if (remTxt) remTxt.textContent = formatRupiahRange(totalMin - boughtMin, totalMax - boughtMax);
+    }
+
+    // =========================================================================
+    // GENERATOR UCAPAN TERIMA KASIH
+    // =========================================================================
+    function renderThanksTemplates(isManualTotal = false) {
+      const namaEl = document.getElementById("thanks-nama");
+      if (!namaEl) return;
+      const nama = namaEl.value.trim() || "[Nama Pelanggan]";
+      const tipe = document.getElementById("thanks-tipe").value.trim() || "[Tipe HP]";
+      const garansi = document.getElementById("thanks-garansi").value.trim() || "[Durasi Garansi]";
+      const statusBayar = document.getElementById("thanks-status-bayar")?.value || "Lunas";
+
+      const partVal = parseInt(document.getElementById("thanks-harga-part")?.value, 10) || 0;
+      const jasaVal = parseInt(document.getElementById("thanks-harga-jasa")?.value, 10) || 0;
+      const biayaEl = document.getElementById("thanks-biaya");
+      const formatRp = (n) => "Rp " + n.toLocaleString("id-ID");
+
+      if (!isManualTotal && (partVal > 0 || jasaVal > 0)) {
+        biayaEl.value = formatRp(partVal + jasaVal);
+      }
+
+      const biaya = biayaEl.value.trim();
+      const masalah = document.getElementById("thanks-masalah").value.trim() || "- [Tulis masalah/hasil diagnosa]";
+      const komponen = document.getElementById("thanks-komponen").value.trim() || "- [Tulis komponen yang diganti]";
+      const eksekusi = document.getElementById("thanks-eksekusi").value.trim() || "- [Tulis alur/tindakan eksekusi]";
+
+      let rincianHargaWa = "";
+      if (partVal > 0 || jasaVal > 0 || biaya) {
+        rincianHargaWa = `\n\n💵 *Rincian Harga (${statusBayar}):*`;
+        if (partVal > 0) rincianHargaWa += `\n- Sparepart: ${formatRp(partVal)}`;
+        if (jasaVal > 0) rincianHargaWa += `\n- Jasa Servis: ${formatRp(jasaVal)}`;
+        rincianHargaWa += `\n- *Total: ${biaya || formatRp(partVal + jasaVal)}*`;
+      }
+
+      const biayaNota = (partVal > 0 || jasaVal > 0 || biaya)
+        ? `\nSparepart: ${partVal > 0 ? formatRp(partVal) : "-"} | Jasa: ${jasaVal > 0 ? formatRp(jasaVal) : "-"}\nTotal: ${biaya || formatRp(partVal + jasaVal)} (${statusBayar})`
+        : "";
+      const biayaSantai = biaya ? ` (Total: ${biaya} - ${statusBayar})` : "";
+
+      document.getElementById("tpl-wa").value =
+        `Halo Kak ${nama}, laporan servis unit *${tipe}* di *DRS DROID* sudah selesai dan lolos tahap Quality Control (QC) ✅\n\n` +
+        `🔍 *Masalah / Hasil Diagnosa:*\n${masalah}\n\n` +
+        `🧩 *Komponen yang Diganti:*\n${komponen}\n\n` +
+        `🛠️ *Alur Eksekusi Pengerjaan:*\n${eksekusi}${rincianHargaWa}\n\n` +
+        `🛡️ *Garansi Servis:* ${garansi} (berlaku mulai hari ini).\n\n` +
+        `Terima kasih banyak sudah mempercayakan servis perangkatnya kepada *DRS DROID* 🙏. Semoga HP-nya kembali nyaman digunakan untuk aktivitas sehari-hari!\n\n` +
+        `Salam hangat,\n*Tim DRS DROID*`;
+
+      document.getElementById("tpl-nota").value =
+        `DRS DROID — LAPORAN SERVIS (${tipe})\n` +
+        `--------------------------------\n` +
+        `Masalah: ${masalah.replace(/\n/g, ", ")}\n` +
+        `Komponen: ${komponen.replace(/\n/g, ", ")}\n` +
+        `Tindakan: ${eksekusi.replace(/\n/g, ", ")}\n` +
+        `Garansi: ${garansi}${biayaNota}\n` +
+        `--------------------------------\n` +
+        `Terima kasih telah mempercayakan servis HP Anda kepada DRS DROID. Simpan nota ini sebagai syarat klaim garansi.`;
+
+      document.getElementById("tpl-santai").value =
+        `Halo Kak ${nama}! Kabar baik, *${tipe}*-nya sudah beres dikerjakan di *DRS DROID* 😊\n\n` +
+        `Ringkasan pengerjaan:\n` +
+        `• Masalah: ${masalah.replace(/\n/g, " / ")}\n` +
+        `• Ganti part: ${komponen.replace(/\n/g, " / ")}\n` +
+        `• Alur eksekusi: ${eksekusi.replace(/\n/g, " -> ")}\n\n` +
+        `Garansi servis berlaku *${garansi}* ya Kak${biayaSantai}. Terima kasih sudah percaya ke *DRS DROID*, semoga awet dan lancar terus aktivitasnya!`;
+    }
+
+    function copyTemplateText(type) {
+      const map = { wa: "tpl-wa", nota: "tpl-nota", santai: "tpl-santai" };
+      const el = document.getElementById(map[type]);
+      if (!el) return;
+      copyToClipboard(el.value, "Template ucapan terima kasih berhasil disalin!", "Gagal menyalin teks.");
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function copyToClipboard(text, okMsg, errMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(okMsg))
+          .catch(() => fallbackCopy(text, okMsg, errMsg));
+      } else {
+        fallbackCopy(text, okMsg, errMsg);
+      }
+    }
+
+    function fallbackCopy(text, okMsg, errMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(okMsg);
+      } catch (e) {
+        showToast(errMsg, true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    let toastTimer;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      const icon = document.getElementById("toast-icon");
+      document.getElementById("toast-msg").textContent = msg;
+      icon.className = isError ? "fa-solid fa-circle-xmark text-rose-400 text-lg" : "fa-solid fa-circle-check text-emerald-400 dark:text-white text-lg";
+      el.classList.remove("hidden", "translate-y-2", "opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => el.classList.add("hidden"), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      initTheme();
+      loadState();
+      loadSyncConfig();
+      renderSopCards();
+      renderMeta();
+      renderChecklist();
+      updateProgress();
+      renderCompetencyFilters();
+      renderCompetency();
+      renderEksekusiSteps();
+      renderThanksTemplates();
+      renderCategoryFilters();
+      renderKomponen();
+      renderAlat();
+      renderKamus();
+      renderCapex();
+      switchTab("dashboard");
+      if (syncConfig.url && syncConfig.auto) {
+        pullFromCloud(false);
+      }
+    });
+  </script>
+</body>
+</html>
